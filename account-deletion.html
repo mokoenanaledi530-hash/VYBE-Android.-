@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VYBE account deletion</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; min-height: 100vh; background: #090914; color: #f7f6ff; display: grid; place-items: center; padding: 22px; box-sizing: border-box; }
+    main { width: min(100%, 480px); background: #151526; border: 1px solid #343451; border-radius: 22px; padding: 26px; box-sizing: border-box; }
+    h1 { margin: 0 0 8px; letter-spacing: 3px; } p { color: #b8b8ca; line-height: 1.55; }
+    label { display: block; margin: 16px 0 6px; color: #d5d3e5; font-size: 14px; }
+    input { width: 100%; box-sizing: border-box; padding: 13px; background: #202038; border: 1px solid #454562; border-radius: 11px; color: white; font-size: 16px; }
+    button { width: 100%; margin-top: 18px; padding: 14px; border: 0; border-radius: 12px; color: white; background: #8057ed; font-size: 15px; font-weight: 700; }
+    button:disabled { opacity: .55; } #status { min-height: 24px; margin-top: 14px; font-size: 14px; }
+    a { color: #43d9e8; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>VYBE</h1>
+  <h2>Request account deletion</h2>
+  <p>Use the email and password for your VYBE account to verify the request. Your password is sent to Firebase Authentication for sign-in and is not stored by this page. Submitting this form creates a deletion request; the VYBE operator must verify and complete deletion of your account and associated data.</p>
+  <form id="delete-form">
+    <label for="email">VYBE account email</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="password">VYBE account password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button id="submit" type="submit">Submit deletion request</button>
+  </form>
+  <p id="status" role="status"></p>
+  <p><a href="privacy-policy.html">Privacy policy</a> · <a href="terms-of-use.html">Terms of use</a></p>
+</main>
+<script type="module">
+  // Replace the values below with the Firebase Web App config for the same project
+  // used by the VYBE Android app. Do not place a service-account key here.
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+  import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "REPLACE_WITH_FIREBASE_WEB_API_KEY",
+    authDomain: "REPLACE_WITH_FIREBASE_AUTH_DOMAIN",
+    projectId: "REPLACE_WITH_FIREBASE_PROJECT_ID",
+    appId: "REPLACE_WITH_FIREBASE_WEB_APP_ID"
+  };
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  const form = document.getElementById("delete-form");
+  const button = document.getElementById("submit");
+  const status = document.getElementById("status");
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    status.textContent = "Submitting securely…";
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+    try {
+      const credential = await signInWithEmailAndPassword(auth, email, password);
+      await addDoc(collection(db, "deletionRequests"), {
+        uid: credential.user.uid,
+        email: credential.user.email || email,
+        createdAt: serverTimestamp(),
+        status: "open",
+        source: "web"
+      });
+      await signOut(auth);
+      form.reset();
+      status.textContent = "Your request has been received. The VYBE operator must verify it and delete your account and associated data. Keep a copy of this confirmation.";
+    } catch (error) {
+      status.textContent = "We could not submit the request. Check your login details and try again, or contact the VYBE support address in the privacy policy.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
